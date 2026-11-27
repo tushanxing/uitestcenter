@@ -459,9 +459,13 @@ source = { editable = "." }
 dependencies = [
     { name = "allure-pytest" },
     { name = "faker" },
-    { name = "mypy" },
     { name = "playwright" },
     { name = "pytest" },
+]
+
+[package.dev-dependencies]
+dev = [
+    { name = "mypy" },
     { name = "ruff" },
 ]
 
@@ -469,8 +473,12 @@ dependencies = [
 requires-dist = [
     { name = "allure-pytest", specifier = ">=2.16.2" },
     { name = "faker", specifier = ">=40.63.0" },
-    { name = "mypy", specifier = ">=2.4.1" },
     { name = "playwright", specifier = ">=1.65.2" },
     { name = "pytest", specifier = ">=9.2.0" },
+]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "mypy", specifier = ">=2.4.1" },
     { name = "ruff", specifier = ">=0.17.6" },
 ]

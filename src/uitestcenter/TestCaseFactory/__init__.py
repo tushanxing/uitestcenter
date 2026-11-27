@@ -18,6 +18,7 @@
     _generic_cases.py    通用数据集 build_generic_cases（text 语义）
     _format_cases.py     格式等价类 build_format_cases（17 种 field_type）
 """
+
 from .TestCaseFactory import TestCaseFactory
 
 __all__ = ["TestCaseFactory"]

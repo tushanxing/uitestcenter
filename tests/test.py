@@ -2,7 +2,9 @@ from uitestcenter.TestCaseFactory import TestCaseFactory
 
 # 参数顺序: generate_cases(field_name, field_type, ...)
 # 第一个参数是字段名（作为 case_name 前缀），第二个才是类型
-cases = TestCaseFactory.generate_cases("注册邮箱", "all", max_length=64, is_required=True)
+cases = TestCaseFactory.generate_cases(
+    "注册邮箱", "all", max_length=64, is_required=True
+)
 
 print(f"共 {len(cases)} 条")
 for c in cases:

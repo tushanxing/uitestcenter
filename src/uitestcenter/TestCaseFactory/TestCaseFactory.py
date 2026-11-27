@@ -5,6 +5,7 @@
   _generic_cases.py  通用数据集 build_generic_cases
   _format_cases.py   格式等价类 build_format_cases
 """
+
 from ._common import FIELD_TYPES
 from ._format_cases import build_format_cases
 from ._generic_cases import build_generic_cases
@@ -112,8 +113,16 @@ class TestCaseFactory:
         # 类型化字段：先构造格式等价类（未知 field_type 在此抛 ValueError）
         fmt = build_format_cases(field_name, field_type, max_tags)
 
-        whitespace_suffixes = ("空值校验", "空值合法", "纯空格", "空白_NBSP纯", "空白_混合纯空白")
-        whitespace = [c for c in generic if c["case_name"].endswith(whitespace_suffixes)]
+        whitespace_suffixes = (
+            "空值校验",
+            "空值合法",
+            "纯空格",
+            "空白_NBSP纯",
+            "空白_混合纯空白",
+        )
+        whitespace = [
+            c for c in generic if c["case_name"].endswith(whitespace_suffixes)
+        ]
 
         injections = []
         for c in generic:
@@ -124,5 +133,3 @@ class TestCaseFactory:
             injections.append(c)
 
         return whitespace + fmt + injections
-
-

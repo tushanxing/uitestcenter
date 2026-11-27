@@ -1,4 +1,5 @@
 """TestCaseFactory 生成数据集的正确性测试"""
+
 import base64
 import json as jsonlib
 import unicodedata
@@ -6,9 +7,9 @@ import xml.etree.ElementTree as ET
 
 import pytest
 
-from uitestcenter.TestCaseFactory.TestCaseFactory import TestCaseFactory
 from uitestcenter.TestCaseFactory._format_cases import build_format_cases
 from uitestcenter.TestCaseFactory._generic_cases import build_generic_cases
+from uitestcenter.TestCaseFactory.TestCaseFactory import TestCaseFactory
 
 EXPECTED_ENUM = {"success", "error", "sanitized", "normalized", "truncated"}
 
@@ -66,7 +67,9 @@ def test_cjk_and_emoji_boundary_counted_by_codepoints():
 
 def test_fixed_length_field_has_no_conflict():
     """定长字段（min == max，如手机号）：不得生成 max-1 的 success 用例与 min-1 的 error 用例冲突"""
-    cases = build_generic_cases("手机号", max_length=11, is_required=True, min_length=11)
+    cases = build_generic_cases(
+        "手机号", max_length=11, is_required=True, min_length=11
+    )
     names = {c["case_name"] for c in cases}
     assert "手机号_最大长度减一" not in names
     assert "手机号_单字符" not in names
@@ -96,9 +99,14 @@ def test_security_cases_always_present():
     cases = build_generic_cases("搜索框")
     names = {c["case_name"] for c in cases}
     for required in (
-        "搜索框_XSS脚本注入", "搜索框_XSS事件注入", "搜索框_XSS实体绕过",
-        "搜索框_SQL注入_永真式", "搜索框_SQL注入_堆叠删表",
-        "搜索框_路径穿越_unix", "搜索框_换行注入", "搜索框_空字节截断",
+        "搜索框_XSS脚本注入",
+        "搜索框_XSS事件注入",
+        "搜索框_XSS实体绕过",
+        "搜索框_SQL注入_永真式",
+        "搜索框_SQL注入_堆叠删表",
+        "搜索框_路径穿越_unix",
+        "搜索框_换行注入",
+        "搜索框_空字节截断",
         "搜索框_模板注入",
     ):
         assert required in names
@@ -123,8 +131,14 @@ def test_invisible_chars_expect_normalized():
     assert by_name["昵称_不可见_零宽连接符"]["value"] == "abc\u200ddef"
     assert by_name["昵称_不可见_BOM头"]["value"] == "\ufeffabc"
     assert by_name["昵称_不可见_双向覆盖"]["value"] == "abc\u202edef"
-    for name in ("昵称_不可见_零宽空格", "昵称_不可见_零宽连接符", "昵称_不可见_BOM头",
-                 "昵称_不可见_双向覆盖", "昵称_空白_全角空格", "昵称_规范化_组合字符"):
+    for name in (
+        "昵称_不可见_零宽空格",
+        "昵称_不可见_零宽连接符",
+        "昵称_不可见_BOM头",
+        "昵称_不可见_双向覆盖",
+        "昵称_空白_全角空格",
+        "昵称_规范化_组合字符",
+    ):
         assert by_name[name]["expected"] == "normalized"
 
 
@@ -134,7 +148,9 @@ def test_normalization_values():
     assert len(by_name["昵称_规范化_组合字符"]["value"]) == 5
     assert by_name["昵称_空白_全角空格"]["value"] == "\u3000abc\u3000"
     assert by_name["昵称_同形字_西里尔a"]["value"] == "\u0430dmin"
-    assert by_name["昵称_同形字_西里尔a"]["expected"] == "success"  # 无法自动归一，业务层策略
+    assert (
+        by_name["昵称_同形字_西里尔a"]["expected"] == "success"
+    )  # 无法自动归一，业务层策略
     assert by_name["昵称_IME_全角字母数字"]["value"] == "ＡＢＣ１２３"
     assert by_name["昵称_IME_全角字母数字"]["expected"] == "normalized"
 
@@ -152,10 +168,13 @@ def test_nbsp_only_follows_required_flag():
 def test_grapheme_and_invalid_codepoint():
     by_name = _by_name(build_generic_cases("昵称"))
     family = by_name["昵称_字素_家庭emoji"]["value"]
-    assert family == "\U0001F468\u200d\U0001F469\u200d\U0001F467\u200d\U0001F466"
-    assert len(family) == 7                    # 7 码点
-    assert len(family.encode("utf-8")) == 25   # 25 字节
-    assert by_name["昵称_字素_国旗emoji"]["value"] == "\U0001F1E8\U0001F1F3\U0001F1FA\U0001F1F8"
+    assert family == "\U0001f468\u200d\U0001f469\u200d\U0001f467\u200d\U0001f466"
+    assert len(family) == 7  # 7 码点
+    assert len(family.encode("utf-8")) == 25  # 25 字节
+    assert (
+        by_name["昵称_字素_国旗emoji"]["value"]
+        == "\U0001f1e8\U0001f1f3\U0001f1fa\U0001f1f8"
+    )
     lone = by_name["昵称_非法_孤立代理项"]
     assert lone["value"] == "\ud800abc"
     assert lone["expected"] == "sanitized"
@@ -164,10 +183,19 @@ def test_grapheme_and_invalid_codepoint():
 def test_fidelity_cases():
     by_name = _by_name(build_generic_cases("昵称"))
     assert by_name["昵称_保真_int64精度"]["value"] == "9007199254740993"
-    for name in ("昵称_保真_int64精度", "昵称_保真_超长整数", "昵称_保真_科学计数法",
-                 "昵称_保真_十六进制", "昵称_保真_前导零", "昵称_保真_NaN",
-                 "昵称_保真_Infinity", "昵称_保真_负零", "昵称_保真_布尔字符串",
-                 "昵称_保真_null字符串", "昵称_保真_undefined字符串"):
+    for name in (
+        "昵称_保真_int64精度",
+        "昵称_保真_超长整数",
+        "昵称_保真_科学计数法",
+        "昵称_保真_十六进制",
+        "昵称_保真_前导零",
+        "昵称_保真_NaN",
+        "昵称_保真_Infinity",
+        "昵称_保真_负零",
+        "昵称_保真_布尔字符串",
+        "昵称_保真_null字符串",
+        "昵称_保真_undefined字符串",
+    ):
         assert by_name[name]["expected"] == "success"
 
 
@@ -176,15 +204,23 @@ def test_downstream_injection_sanitized():
     assert by_name["昵称_下游_CSV公式注入"]["value"] == "=cmd|' /C calc'!A0"
     assert by_name["昵称_下游_ANSI转义"]["value"] == "\x1b[31mHACKED\x1b[0m"
     assert by_name["昵称_下游_script闭合"]["value"] == "</script>"
-    for name in ("昵称_下游_CSV公式注入", "昵称_下游_CSV加号公式", "昵称_下游_CSV_at公式",
-                 "昵称_下游_ANSI转义", "昵称_下游_script闭合", "昵称_不可见_行分隔符"):
+    for name in (
+        "昵称_下游_CSV公式注入",
+        "昵称_下游_CSV加号公式",
+        "昵称_下游_CSV_at公式",
+        "昵称_下游_ANSI转义",
+        "昵称_下游_script闭合",
+        "昵称_不可见_行分隔符",
+    ):
         assert by_name[name]["expected"] == "sanitized"
 
 
 def test_xss_bypass_payloads():
     by_name = _by_name(build_generic_cases("昵称"))
     assert by_name["昵称_XSS绕过_大小写混合"]["value"] == "<ScRiPt>alert(1)</ScRiPt>"
-    assert by_name["昵称_XSS绕过_嵌套剥离"]["value"] == "<scr<script>ipt>alert(1)</script>"
+    assert (
+        by_name["昵称_XSS绕过_嵌套剥离"]["value"] == "<scr<script>ipt>alert(1)</script>"
+    )
     assert "ontoggle" in by_name["昵称_XSS绕过_ontoggle事件"]["value"]
     assert "java&#106;avascript" in by_name["昵称_XSS绕过_href实体编码"]["value"]
     assert by_name["昵称_XSS绕过_mXSS变异"]["expected"] == "sanitized"
@@ -202,9 +238,15 @@ def test_extended_injection_cases():
     assert by_name["昵称_URL伪协议_javascript"]["value"] == "javascript:alert(1)"
     data_url = by_name["昵称_URL伪协议_data"]["value"]
     assert base64.b64decode(data_url.split(",", 1)[1]) == b"<script>alert(1)</script>"
-    for name in ("昵称_命令注入_反引号", "昵称_命令注入_子shell", "昵称_XXE实体注入",
-                 "昵称_LDAP注入", "昵称_NoSQL注入",
-                 "昵称_URL伪协议_javascript", "昵称_URL伪协议_data"):
+    for name in (
+        "昵称_命令注入_反引号",
+        "昵称_命令注入_子shell",
+        "昵称_XXE实体注入",
+        "昵称_LDAP注入",
+        "昵称_NoSQL注入",
+        "昵称_URL伪协议_javascript",
+        "昵称_URL伪协议_data",
+    ):
         assert by_name[name]["expected"] == "sanitized"
 
 
@@ -242,9 +284,25 @@ def test_format_text_empty_and_unknown_raises():
         build_format_cases("字段", "money")
 
 
-ALL_FORMAT_TYPES = ("email", "phone", "number", "url", "date", "password",
-                    "time", "datetime", "tags", "textarea", "idcard",
-                    "bankcard", "color", "plate", "ip", "json", "xml")
+ALL_FORMAT_TYPES = (
+    "email",
+    "phone",
+    "number",
+    "url",
+    "date",
+    "password",
+    "time",
+    "datetime",
+    "tags",
+    "textarea",
+    "idcard",
+    "bankcard",
+    "color",
+    "plate",
+    "ip",
+    "json",
+    "xml",
+)
 
 
 def test_format_all_types_well_formed():
@@ -254,8 +312,11 @@ def test_format_all_types_well_formed():
         names = [c["case_name"] for c in cases]
         assert len(names) == len(set(names)), t
         for c in cases:
-            assert {"case_name", "value", "expected"} <= set(c.keys()) <= {
-                "case_name", "value", "expected", "expected_tags"}
+            assert (
+                {"case_name", "value", "expected"}
+                <= set(c.keys())
+                <= {"case_name", "value", "expected", "expected_tags"}
+            )
             assert c["expected"] in EXPECTED_ENUM
             assert c["case_name"].startswith("字段_格式_")
             if "expected_tags" in c:
@@ -269,7 +330,15 @@ def test_format_email():
     assert f["字段_格式_合法_加号别名"]["value"] == "user+tag@example.com"
     assert f["字段_格式_合法_IDN域名"]["value"] == "user@例え.テスト"
     assert f["字段_格式_合法_大小写混合"]["expected"] == "success"
-    for bad in ("无at", "双at", "缺域名", "缺local", "含空格", "连续点", "域名连字符开头"):
+    for bad in (
+        "无at",
+        "双at",
+        "缺域名",
+        "缺local",
+        "含空格",
+        "连续点",
+        "域名连字符开头",
+    ):
         assert f[f"字段_格式_非法_{bad}"]["expected"] == "error"
     full = f["字段_格式_全角IME"]["value"]
     assert full == "ｕｓｅｒ＠ｅｘａｍｐｌｅ。ｃｏｍ"
@@ -289,7 +358,9 @@ def test_format_phone():
     assert f["字段_格式_非法_过长"]["value"] == "138001380001"
     assert f["字段_格式_非法_号段"]["expected"] == "error"
     assert f["字段_格式_非法_误贴邮箱"]["value"] == "13800138000@qq.com"
-    assert unicodedata.normalize("NFKC", f["字段_格式_全角数字"]["value"]) == "13800138000"
+    assert (
+        unicodedata.normalize("NFKC", f["字段_格式_全角数字"]["value"]) == "13800138000"
+    )
     assert f["字段_格式_不可见_零宽"]["value"] == "138\u200b00138000"
 
 
@@ -335,7 +406,11 @@ def test_format_password():
 
 def test_baseline_and_whitespace_additions():
     required = _by_name(build_generic_cases("昵称", is_required=True))
-    assert required["昵称_基线_纯数字"] == {"case_name": "昵称_基线_纯数字", "value": "1234567890", "expected": "success"}
+    assert required["昵称_基线_纯数字"] == {
+        "case_name": "昵称_基线_纯数字",
+        "value": "1234567890",
+        "expected": "success",
+    }
     assert required["昵称_基线_纯字母"]["value"] == "abcdefghijk"
     assert required["昵称_空白_内部空格"]["value"] == "abc def 你好"
     assert required["昵称_空白_连续空格"]["value"] == "a    b"
@@ -352,14 +427,20 @@ def test_invisible_additions():
     by_name = _by_name(build_generic_cases("昵称"))
     assert by_name["昵称_不可见_软连字符"]["value"] == "test" + chr(0xAD) + "value"
     assert by_name["昵称_不可见_软连字符"]["expected"] == "normalized"
-    assert by_name["昵称_不可见_标签字符"]["value"] == "abc" + chr(0xE0041) + chr(0xE0042) + "def"
+    assert (
+        by_name["昵称_不可见_标签字符"]["value"]
+        == "abc" + chr(0xE0041) + chr(0xE0042) + "def"
+    )
     assert by_name["昵称_不可见_标签字符"]["expected"] == "normalized"
     # 变体选择符是有意义的不可见字符：必须保真而非剥离
     assert by_name["昵称_不可见_变体选择符"]["value"] == chr(0x2764) + chr(0xFE0F)
     assert by_name["昵称_不可见_变体选择符"]["expected"] == "success"
     assert by_name["昵称_不可见_NEL换行"]["value"] == "abc" + chr(0x85) + "def"
     assert by_name["昵称_不可见_NEL换行"]["expected"] == "sanitized"
-    assert by_name["昵称_不可见_控制字符"]["value"] == "abc" + chr(1) + chr(2) + chr(0x7F) + "def"
+    assert (
+        by_name["昵称_不可见_控制字符"]["value"]
+        == "abc" + chr(1) + chr(2) + chr(0x7F) + "def"
+    )
     assert by_name["昵称_不可见_控制字符"]["expected"] == "sanitized"
 
 
@@ -375,7 +456,9 @@ def test_homoglyph_and_multilingual_additions():
     arabic_digits = by_name["昵称_多语言_阿拉伯数字"]
     assert arabic_digits["expected"] == "success"  # 真实文字：保真而非归一
     # NFKC 稳定：U+0660 块无兼容性分解，归一化不会破坏用户文字（与数学花体不同）
-    assert unicodedata.normalize("NFKC", arabic_digits["value"]) == arabic_digits["value"]
+    assert (
+        unicodedata.normalize("NFKC", arabic_digits["value"]) == arabic_digits["value"]
+    )
     assert by_name["昵称_多语言_混合方向"]["expected"] == "success"
 
 
@@ -385,9 +468,16 @@ def test_stress_and_injection_additions():
     assert by_name["昵称_压力_ReDoS探测"]["value"] == "a" * 50 + "X"
     assert by_name["昵称_压力_ReDoS探测"]["expected"] == "success"
     assert by_name["昵称_命令注入_参数注入"]["value"] == "--force --output=/etc/passwd"
-    assert by_name["昵称_XSS绕过_百分号编码"]["value"] == "%3Cscript%3Ealert(1)%3C/script%3E"
+    assert (
+        by_name["昵称_XSS绕过_百分号编码"]["value"]
+        == "%3Cscript%3Ealert(1)%3C/script%3E"
+    )
     assert by_name["昵称_下游_SQL通配符"]["value"] == "100%_宽"
-    for name in ("昵称_命令注入_参数注入", "昵称_XSS绕过_百分号编码", "昵称_下游_SQL通配符"):
+    for name in (
+        "昵称_命令注入_参数注入",
+        "昵称_XSS绕过_百分号编码",
+        "昵称_下游_SQL通配符",
+    ):
         assert by_name[name]["expected"] == "sanitized"
 
 
@@ -397,13 +487,19 @@ def test_fidelity_additions():
     assert by_name["昵称_保真_int64溢出"]["value"] == "9223372036854775808"
     assert by_name["昵称_保真_转义字符"]["value"] == "a\\b\"c'd"
     assert by_name["昵称_保真_长小数"]["value"] == "0.123456789012345678901234567890"
-    for name in ("昵称_保真_int32溢出", "昵称_保真_int64溢出",
-                 "昵称_保真_转义字符", "昵称_保真_长小数"):
+    for name in (
+        "昵称_保真_int32溢出",
+        "昵称_保真_int64溢出",
+        "昵称_保真_转义字符",
+        "昵称_保真_长小数",
+    ):
         assert by_name[name]["expected"] == "success"
 
 
 def test_ordinary_positive_baselines():
-    by_name = _by_name(build_generic_cases("昵称", max_length=20, is_required=True, min_length=4))
+    by_name = _by_name(
+        build_generic_cases("昵称", max_length=20, is_required=True, min_length=4)
+    )
     table = {
         "昵称_基线_纯数字": "1234567890",
         "昵称_基线_纯字母": "abcdefghijk",
@@ -432,7 +528,9 @@ def test_middle_length_skipped_when_range_too_small():
     cases = build_generic_cases("pin", max_length=5, is_required=True, min_length=4)
     assert "pin_边界_中间长度" not in {c["case_name"] for c in cases}
     # 定长字段 min==max: 中点 == min == max，同样跳过
-    fixed = build_generic_cases("手机号", max_length=11, is_required=True, min_length=11)
+    fixed = build_generic_cases(
+        "手机号", max_length=11, is_required=True, min_length=11
+    )
     assert "手机号_边界_中间长度" not in {c["case_name"] for c in fixed}
 
 
@@ -451,9 +549,15 @@ def test_format_ordinary_positives():
     assert p["字段_格式_合法_常见组合"]["value"] == "Abc12345"
     assert ph["字段_格式_非法_固话"]["value"] == "01012345678"
     assert ph["字段_格式_非法_固话"]["expected"] == "error"
-    for c in (e["字段_格式_合法_数字local"], n["字段_格式_合法_零"], n["字段_格式_合法_前导零小数"],
-              u["字段_格式_合法_https简单"], d["字段_格式_合法_纪元"], d["字段_格式_合法_千禧"],
-              p["字段_格式_合法_常见组合"]):
+    for c in (
+        e["字段_格式_合法_数字local"],
+        n["字段_格式_合法_零"],
+        n["字段_格式_合法_前导零小数"],
+        u["字段_格式_合法_https简单"],
+        d["字段_格式_合法_纪元"],
+        d["字段_格式_合法_千禧"],
+        p["字段_格式_合法_常见组合"],
+    ):
         assert c["expected"] == "success"
 
 
@@ -557,7 +661,12 @@ def test_format_tags():
     f = _by_name(build_format_cases("字段", "tags"))
     assert f["字段_格式_合法_两标签"]["expected_tags"] == ["苹果", "香蕉"]
     assert f["字段_格式_合法_单标签"]["expected_tags"] == ["苹果"]
-    assert f["字段_格式_合法_多标签"]["expected_tags"] == ["苹果", "香蕉", "橘子", "葡萄"]
+    assert f["字段_格式_合法_多标签"]["expected_tags"] == [
+        "苹果",
+        "香蕉",
+        "橘子",
+        "葡萄",
+    ]
     assert f["字段_格式_空元素"]["expected"] == "normalized"
     assert f["字段_格式_空元素"]["expected_tags"] == ["苹果", "香蕉"]
     assert f["字段_格式_首尾分隔符"]["expected_tags"] == ["苹果"]
@@ -575,7 +684,9 @@ def test_format_tags():
 def test_format_textarea_time_datetime():
     ta = _fmt("textarea")
     assert ta["字段_格式_合法_多行"]["value"] == "第一行\n第二行\n第三行"
-    assert ta["字段_格式_合法_多行"]["expected"] == "success"  # 换行是合法内容，与单行框相反
+    assert (
+        ta["字段_格式_合法_多行"]["expected"] == "success"
+    )  # 换行是合法内容，与单行框相反
     assert ta["字段_格式_连续空行"]["expected"] == "success"
     assert ta["字段_格式_CRLF统一"]["expected"] == "normalized"
     t = _fmt("time")
@@ -607,7 +718,9 @@ def test_format_bankcard():
     v19 = f["字段_格式_合法_19位"]["value"]
     assert len(v19) == 19
     assert _luhn_valid(v19), "19 位测试卡号必须通过 Luhn"
-    assert not _luhn_valid(f["字段_格式_非法_Luhn"]["value"]), "Luhn 非法用例必须真的失败"
+    assert not _luhn_valid(f["字段_格式_非法_Luhn"]["value"]), (
+        "Luhn 非法用例必须真的失败"
+    )
     assert f["字段_格式_合法_空格分隔"]["expected"] == "normalized"
 
 
@@ -638,16 +751,30 @@ def test_phone_non_one_prefix_family():
     assert f["字段_格式_00前缀"]["expected"] == "normalized"
     assert f["字段_格式_非法_400号码"]["value"] == "4001234567"
     assert f["字段_格式_非法_短号"]["value"] == "95588"
-    for name in ("字段_格式_非法_国际非86", "字段_格式_非法_400号码", "字段_格式_非法_短号"):
+    for name in (
+        "字段_格式_非法_国际非86",
+        "字段_格式_非法_400号码",
+        "字段_格式_非法_短号",
+    ):
         assert f[name]["expected"] == "error"
 
 
 def test_structured_string_cases():
     by_name = _by_name(build_generic_cases("昵称"))
     # 合法 JSON 形态：确实可解析（但产品必须把它当纯字符串存储）
-    assert jsonlib.loads(by_name["昵称_结构_JSON对象"]["value"]) == {"name": "测试", "age": 18}
-    assert jsonlib.loads(by_name["昵称_结构_JSON数组"]["value"]) == [1, "two", None, True]
-    assert jsonlib.loads(by_name["昵称_结构_JSON嵌套"]["value"]) == {"a": {"b": [1, {"c": None}]}}
+    assert jsonlib.loads(by_name["昵称_结构_JSON对象"]["value"]) == {
+        "name": "测试",
+        "age": 18,
+    }
+    assert jsonlib.loads(by_name["昵称_结构_JSON数组"]["value"]) == [
+        1,
+        "two",
+        None,
+        True,
+    ]
+    assert jsonlib.loads(by_name["昵称_结构_JSON嵌套"]["value"]) == {
+        "a": {"b": [1, {"c": None}]}
+    }
     # unicode 转义形态：值里必须是字面 张 文本，被 JSON 解析才变"张三"——二次解码即 bug
     esc = by_name["昵称_结构_JSON转义unicode"]["value"]
     assert "\\u5f20" in esc
@@ -655,27 +782,49 @@ def test_structured_string_cases():
     assert by_name["昵称_结构_Python字典"]["value"] == "{'key': 'value'}"
     assert by_name["昵称_结构_Python列表"]["value"] == "['a', 'b', 3]"
     assert by_name["昵称_结构_引号包裹字符串"]["value"] == '"just a string"'
-    for name in ("昵称_结构_JSON对象", "昵称_结构_JSON数组", "昵称_结构_JSON嵌套",
-                 "昵称_结构_JSON转义unicode", "昵称_结构_Python字典", "昵称_结构_Python列表",
-                 "昵称_结构_引号包裹字符串", "昵称_结构_XML片段",
-                 "昵称_结构_YAML样式", "昵称_结构_INI样式"):
+    for name in (
+        "昵称_结构_JSON对象",
+        "昵称_结构_JSON数组",
+        "昵称_结构_JSON嵌套",
+        "昵称_结构_JSON转义unicode",
+        "昵称_结构_Python字典",
+        "昵称_结构_Python列表",
+        "昵称_结构_引号包裹字符串",
+        "昵称_结构_XML片段",
+        "昵称_结构_YAML样式",
+        "昵称_结构_INI样式",
+    ):
         assert by_name[name]["expected"] == "success", name
     # 反序列化注入
     php = by_name["昵称_结构_PHP反序列化"]["value"]
     assert php.startswith('O:8:"stdClass"')
     java = by_name["昵称_结构_Java反序列化"]["value"]
     assert base64.b64decode(java).startswith(b"\xac\xed\x00\x05")  # Java 序列化流魔数
-    for name in ("昵称_结构_PHP反序列化", "昵称_结构_Java反序列化", "昵称_结构_XML声明注入"):
+    for name in (
+        "昵称_结构_PHP反序列化",
+        "昵称_结构_Java反序列化",
+        "昵称_结构_XML声明注入",
+    ):
         assert by_name[name]["expected"] == "sanitized"
 
 
 def test_format_json_type():
     f = _fmt("json")
-    for name in ("字段_格式_合法_对象", "字段_格式_合法_数组", "字段_格式_合法_嵌套", "字段_格式_合法_多行缩进"):
+    for name in (
+        "字段_格式_合法_对象",
+        "字段_格式_合法_数组",
+        "字段_格式_合法_嵌套",
+        "字段_格式_合法_多行缩进",
+    ):
         jsonlib.loads(f[name]["value"])  # 合法用例必须真的是合法 JSON
         assert f[name]["expected"] == "success"
-    for name in ("字段_格式_非法_单引号", "字段_格式_非法_尾逗号", "字段_格式_非法_无引号键",
-                 "字段_格式_非法_截断", "字段_格式_非法_纯文本"):
+    for name in (
+        "字段_格式_非法_单引号",
+        "字段_格式_非法_尾逗号",
+        "字段_格式_非法_无引号键",
+        "字段_格式_非法_截断",
+        "字段_格式_非法_纯文本",
+    ):
         with pytest.raises(jsonlib.JSONDecodeError):
             jsonlib.loads(f[name]["value"])  # 非法用例必须真的解析失败
         assert f[name]["expected"] == "error"
@@ -686,10 +835,19 @@ def test_format_json_type():
 
 def test_format_xml_type():
     f = _fmt("xml")
-    for name in ("字段_格式_合法_简单", "字段_格式_合法_带属性", "字段_格式_合法_带声明", "字段_格式_合法_CDATA"):
+    for name in (
+        "字段_格式_合法_简单",
+        "字段_格式_合法_带属性",
+        "字段_格式_合法_带声明",
+        "字段_格式_合法_CDATA",
+    ):
         ET.fromstring(f[name]["value"].encode("utf-8"))  # 合法用例必须真的可解析
         assert f[name]["expected"] == "success"
-    for name in ("字段_格式_非法_未闭合", "字段_格式_非法_标签不匹配", "字段_格式_非法_裸文本"):
+    for name in (
+        "字段_格式_非法_未闭合",
+        "字段_格式_非法_标签不匹配",
+        "字段_格式_非法_裸文本",
+    ):
         with pytest.raises(ET.ParseError):
             ET.fromstring(f[name]["value"].encode("utf-8"))
         assert f[name]["expected"] == "error"
@@ -698,26 +856,41 @@ def test_format_xml_type():
 
 
 def test_generate_all_text_equals_generic():
-    all_text = TestCaseFactory.generate_cases("昵称", max_length=20, is_required=True, min_length=4)
+    all_text = TestCaseFactory.generate_cases(
+        "昵称", max_length=20, is_required=True, min_length=4
+    )
     generic = build_generic_cases("昵称", max_length=20, is_required=True, min_length=4)
     assert all_text == generic  # 默认 field_type="text" = 通用数据集全量
 
 
 def test_generate_all_typed_field_recipe():
-    cases = TestCaseFactory.generate_cases("注册邮箱", "email", max_length=64, is_required=True)
+    cases = TestCaseFactory.generate_cases(
+        "注册邮箱", "email", max_length=64, is_required=True
+    )
     names = {c["case_name"] for c in cases}
     # 1) 格式等价类全量并入
     fmt_names = {c["case_name"] for c in build_format_cases("注册邮箱", "email")}
     assert fmt_names <= names
     # 2) 空值/空白类并入
-    for n in ("注册邮箱_空值校验", "注册邮箱_纯空格", "注册邮箱_空白_NBSP纯", "注册邮箱_空白_混合纯空白"):
+    for n in (
+        "注册邮箱_空值校验",
+        "注册邮箱_纯空格",
+        "注册邮箱_空白_NBSP纯",
+        "注册邮箱_空白_混合纯空白",
+    ):
         assert n in names
     # 3) 注入类（sanitized）全量并入
     generic = build_generic_cases("注册邮箱", max_length=64, is_required=True)
     assert {c["case_name"] for c in generic if c["expected"] == "sanitized"} <= names
     # 4) 与格式语义冲突的 success 类不得并入
-    for n in ("注册邮箱_中文输入", "注册邮箱_保真_int64精度", "注册邮箱_分隔符_逗号",
-              "注册邮箱_恰好最大长度", "注册邮箱_结构_JSON对象", "注册邮箱_首尾空格"):
+    for n in (
+        "注册邮箱_中文输入",
+        "注册邮箱_保真_int64精度",
+        "注册邮箱_分隔符_逗号",
+        "注册邮箱_恰好最大长度",
+        "注册邮箱_结构_JSON对象",
+        "注册邮箱_首尾空格",
+    ):
         assert n not in names
     # 命名唯一 + 枚举合法
     assert len(names) == len(cases)
@@ -733,7 +906,9 @@ def test_generate_all_textarea_flips_newline():
     # 其他 sanitized 用例不受影响
     assert by_name["个性签名_XSS脚本注入"]["expected"] == "sanitized"
     # 原始通用数据集不被污染（反转是拷贝，不是原地修改）
-    generic = {c["case_name"]: c for c in build_generic_cases("个性签名", max_length=200)}
+    generic = {
+        c["case_name"]: c for c in build_generic_cases("个性签名", max_length=200)
+    }
     assert generic["个性签名_换行注入"]["expected"] == "sanitized"
 
 
@@ -743,12 +918,16 @@ def test_generate_all_unknown_type_raises():
 
 
 def test_length_constraint_flips_success_to_error():
-    by_name = _by_name(build_generic_cases("昵称", max_length=20, is_required=True, min_length=4))
-    assert by_name["昵称_基线_中文姓名"]["expected"] == "error"    # "张三" 2 字符 < min 4
-    assert by_name["昵称_保真_负零"]["expected"] == "error"        # "-0" 2 字符 < min 4
-    assert by_name["昵称_压力_嵌套括号"]["expected"] == "error"    # 900 字符 > max 20
-    assert by_name["昵称_保真_超长整数"]["expected"] == "error"    # 32 字符 > max 20
-    assert by_name["昵称_基线_英文单词"]["expected"] == "success"  # "hello" 5 字符在 [4,20] 内不翻转
+    by_name = _by_name(
+        build_generic_cases("昵称", max_length=20, is_required=True, min_length=4)
+    )
+    assert by_name["昵称_基线_中文姓名"]["expected"] == "error"  # "张三" 2 字符 < min 4
+    assert by_name["昵称_保真_负零"]["expected"] == "error"  # "-0" 2 字符 < min 4
+    assert by_name["昵称_压力_嵌套括号"]["expected"] == "error"  # 900 字符 > max 20
+    assert by_name["昵称_保真_超长整数"]["expected"] == "error"  # 32 字符 > max 20
+    assert (
+        by_name["昵称_基线_英文单词"]["expected"] == "success"
+    )  # "hello" 5 字符在 [4,20] 内不翻转
     # 无约束则不翻转
     loose = _by_name(build_generic_cases("昵称"))
     assert loose["昵称_基线_中文姓名"]["expected"] == "success"
@@ -759,19 +938,29 @@ def test_length_constraint_flips_success_to_error():
     assert optional["备注_纯空格"]["expected"] == "success"
     # sanitized / normalized 不参与翻转
     strict = _by_name(build_generic_cases("密码", min_length=20))
-    assert strict["密码_命令注入_反引号"]["expected"] == "sanitized"   # 8 字符 < 20 但注入类不翻转
+    assert (
+        strict["密码_命令注入_反引号"]["expected"] == "sanitized"
+    )  # 8 字符 < 20 但注入类不翻转
     assert strict["密码_不可见_零宽空格"]["expected"] == "normalized"
 
 
 def test_generate_all_includes_format_cases():
     """generate_cases 对类型化字段确实合并了格式等价类的全部输出"""
-    cases = TestCaseFactory.generate_cases("注册邮箱", "email", max_length=64, is_required=True)
+    cases = TestCaseFactory.generate_cases(
+        "注册邮箱", "email", max_length=64, is_required=True
+    )
     fmt = build_format_cases("注册邮箱", "email")
     names = {c["case_name"] for c in cases}
     assert {c["case_name"] for c in fmt} <= names  # 格式等价类一条不少
     assert len(fmt) == 15
     # 构成: 空白 4 + 格式 15 + 注入 44
-    ws = [c for c in cases if c["case_name"].endswith(("空值校验", "空值合法", "纯空格", "空白_NBSP纯", "空白_混合纯空白"))]
+    ws = [
+        c
+        for c in cases
+        if c["case_name"].endswith(
+            ("空值校验", "空值合法", "纯空格", "空白_NBSP纯", "空白_混合纯空白")
+        )
+    ]
     inj = [c for c in cases if c["expected"] == "sanitized"]
     assert (len(ws), len(fmt), len(inj), len(cases)) == (4, 15, 44, 63)
 
@@ -794,8 +983,11 @@ def test_full_catalog_mode():
     assert len(catalog) == len(generic) + fmt_total
     # 4) 结构与枚举合法
     for c in catalog:
-        assert {"case_name", "value", "expected"} <= set(c.keys()) <= {
-            "case_name", "value", "expected", "expected_tags"}
+        assert (
+            {"case_name", "value", "expected"}
+            <= set(c.keys())
+            <= {"case_name", "value", "expected", "expected_tags"}
+        )
         assert c["expected"] in EXPECTED_ENUM
     # 撞名防护的确证：跨类型同名单用例带类型前缀后并存
     assert "字段_phone_格式_全角数字" in names
@@ -812,7 +1004,9 @@ def test_field_types_constant_in_sync_with_error():
 def test_package_single_entry():
     """包级单一入口与模块级导入必须指向同一个类"""
     from uitestcenter.TestCaseFactory import TestCaseFactory as PackageEntry
+
     assert PackageEntry is TestCaseFactory
     # 内部模块不泄漏为入口契约的一部分（下划线约定 + __all__ 只含门面）
     import uitestcenter.TestCaseFactory as pkg
+
     assert pkg.__all__ == ["TestCaseFactory"]

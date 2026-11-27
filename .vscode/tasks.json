@@ -1,0 +1,57 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "ruff: 检查（只读）",
+            "type": "shell",
+            "command": "uv run ruff check --output-format=concise src tests",
+            "problemMatcher": {
+                "owner": "ruff",
+                "fileLocation": ["relative", "${workspaceFolder}"],
+                "pattern": {
+                    "regexp": "^(.+):(\\d+):(\\d+): (\\w+)(?: \\[\\*\\])? (.+)$",
+                    "file": 1,
+                    "line": 2,
+                    "column": 3,
+                    "code": 4,
+                    "message": 5
+                }
+            }
+        },
+        {
+            "label": "ruff: 检查并自动修复",
+            "type": "shell",
+            "command": "uv run ruff check --fix --output-format=concise src tests",
+            "problemMatcher": {
+                "owner": "ruff",
+                "fileLocation": ["relative", "${workspaceFolder}"],
+                "pattern": {
+                    "regexp": "^(.+):(\\d+):(\\d+): (\\w+)(?: \\[\\*\\])? (.+)$",
+                    "file": 1,
+                    "line": 2,
+                    "column": 3,
+                    "code": 4,
+                    "message": 5
+                }
+            }
+        },
+        {
+            "label": "mypy: 全量类型检查",
+            "type": "shell",
+            "command": "uv run mypy src tests",
+            "problemMatcher": ["$mypy"]
+        },
+        {
+            "label": "质量门: ruff + mypy",
+            "dependsOrder": "sequence",
+            "dependsOn": ["ruff: 检查（只读）", "mypy: 全量类型检查"],
+            "problemMatcher": []
+        },
+        {
+            "label": "pytest: 全量",
+            "type": "shell",
+            "command": "uv run pytest tests -v",
+            "group": { "kind": "test", "isDefault": true }
+        }
+    ]
+}
